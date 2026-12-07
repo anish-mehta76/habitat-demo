@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Habitat — plan the room, prep the sale</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Manrope:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/home/studio" aria-label="Habitat home">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="#2f4a3a"/><path d="M7 18v-6.5L13 7l6 4.5V18" fill="none" stroke="#dfe7d8" stroke-width="2" stroke-linejoin="round"/><rect x="11" y="13" width="4" height="5" rx="1" fill="#c4a05a"/></svg>
+      <span>Habitat</span>
+    </a>
+    <nav class="mode-switch" aria-label="Product">
+      <button data-mode="home">Home</button>
+      <button data-mode="realty">Realty</button>
+    </nav>
+    <nav class="subtabs" id="subtabs" aria-label="Sections"></nav>
+    <div class="top-right">
+      <span class="demo-pill" title="All external data comes from cached, labeled fixtures. No API keys are used in this build.">Demo mode</span>
+    </div>
+  </header>
+
+  <div class="notice" id="notice"></div>
+  <div class="readonly-banner" id="readonly-banner" hidden>
+    <span>You're viewing a shared project (read-only).</span>
+    <button class="btn small primary" id="dup-shared">Duplicate to my projects</button>
+  </div>
+
+  <main>
+    <!-- ================= HOME · INSPIRATION ================= -->
+    <section class="view" id="v-board" hidden>
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Habitat Home</p>
+          <h1>Inspiration board</h1>
+          <p class="lede">Drop in photos you love. Habitat pulls a palette from them and uses it to color the room and rank the catalog.</p>
+        </div>
+      </div>
+      <div class="board-actions card">
+        <label class="btn primary">Upload photos<input type="file" id="file-in" accept="image/*" multiple hidden></label>
+        <label class="btn">Camera<input type="file" id="cam-in" accept="image/*" capture="environment" hidden></label>
+        <form id="url-form" class="url-form">
+          <input id="url-in" type="url" placeholder="Paste an image, Pinterest, or Instagram link" aria-label="Image or post URL">
+          <button class="btn">Add link</button>
+        </form>
+        <button class="btn ghost" id="demo-refs">Load demo references</button>
+        <span class="sep"></span>
+        <button class="btn ghost small" data-social="Pinterest">Connect Pinterest</button>
+        <button class="btn ghost small" data-social="Instagram">Connect Instagram</button>
+      </div>
+      <div class="board-layout">
+        <div class="board-grid" id="board" tabindex="0" aria-label="Inspiration images. Drop or paste images here."></div>
+        <aside class="card palette-card">
+          <div class="card-h"><h3>Extracted palette</h3><span class="src src-computed" title="k-means (k=5) in Lab color space over your board images">Computed</span></div>
+          <div id="palette" class="palette"></div>
+          <p class="muted small" id="palette-note"></p>
+          <button class="btn primary block" id="apply-palette">Apply to room</button>
+          <p class="muted small">Rug takes the lightest color, the accent chair the strongest mid-tone, the console the darkest. The catalog re-ranks by color distance (ΔE).</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= HOME · STUDIO ================= -->
+    <section class="view studio" id="v-studio" hidden>
+      <aside class="col col-left">
+        <div class="card">
+          <div class="card-h"><h3>Design brief</h3><span class="pill" id="planner-pill">Rule-based planner</span></div>
+          <textarea id="prompt" rows="3" aria-label="Describe what you want"></textarea>
+          <div class="row">
+            <label class="field inline">Budget <span class="money-in">$<input id="budget" type="number" min="0" step="50"></span></label>
+          </div>
+          <button class="btn primary block" id="generate">Generate plan</button>
+          <div class="cmd">
+            <input id="cmd" placeholder="Say or type a command…" aria-label="Command">
+            <button class="icon-btn" id="mic" title="Speak a command" aria-label="Speak a command">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+            </button>
+          </div>
+          <p class="muted small">Try “move the chair to the window”, “add a floor lamp”, “budget 3000”, “remove the rug”.</p>
+        </div>
+        <div class="card plan-card" id="plan-card" hidden></div>
+        <div class="card">
+          <div class="card-h"><h3>Catalog</h3><span class="muted small" id="cat-note"></span></div>
+          <div class="catalog" id="catalog"></div>
+        </div>
+      </aside>
+
+      <div class="col col-center">
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="View">
+            <button data-view="2d">2D plan</button><button data-view="3d">3D</button>
+          </div>
+          <div class="seg" role="group" aria-label="Tool">
+            <button data-tool="select">Select</button><button data-tool="measure">Measure</button>
+          </div>
+          <div class="seg zoom" role="group" aria-label="Zoom">
+            <button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label">100%</span><button id="zoom-in" aria-label="Zoom in">+</button>
+          </div>
+          <button class="btn ghost small" id="undo" title="Undo (Ctrl+Z)">Undo</button>
+          <button class="btn ghost small" id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+          <span class="spacer"></span>
+          <button class="btn small" id="ar-btn">AR preview</button>
+          <button class="btn small" id="record-btn">Record walkthrough</button>
+          <button class="btn small" id="save-btn">Save</button>
+          <button class="btn small primary" id="share-btn">Share</button>
+        </div>
+        <div class="canvas-wrap" id="canvas-wrap">
+          <svg id="plan" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Floor plan"></svg>
+          <div id="three-host" class="three-host" hidden></div>
+          <div class="canvas-hint" id="canvas-hint"></div>
+        </div>
+        <div class="checks" id="checks" aria-label="Clearance checks"></div>
+      </div>
+
+      <aside class="col col-right">
+        <div class="card">
+          <div class="tabs" role="tablist">
+            <button role="tab" data-insp="item">Item</button><button role="tab" data-insp="room">Room</button>
+          </div>
+          <div id="inspector"></div>
+        </div>
+        <div class="card" id="budget-card"></div>
+        <div class="card" id="shopping"></div>
+      </aside>
+    </section>
+
+    <!-- ================= HOME · PROJECTS ================= -->
+    <section class="view" id="v-projects" hidden>
+      <div class="page-head">
+        <div><p class="eyebrow">Habitat Home</p><h1>Projects</h1><p class="lede">Saved rooms keep their full layout, measurements, brief, and budget.</p></div>
+        <form class="card new-project" id="new-project">
+          <h3>New project</h3>
+          <div class="row">
+            <label class="field">Name<input name="name" required value="Bedroom"></label>
+            <label class="field">Width<input name="w" value="12′ 0″" required></label>
+            <label class="field">Depth<input name="d" value="11′ 6″" required></label>
+          </div>
+          <button class="btn primary">Create blank room</button>
+        </form>
+      </div>
+      <div class="projects-grid" id="projects"></div>
+    </section>
+
+    <!-- ================= REALTY · PROPERTY & COMPS ================= -->
+    <section class="view" id="v-comps" hidden>
+      <div class="page-head">
+        <div><p class="eyebrow">Habitat Realty</p><h1>Property brief</h1></div>
+        <form id="addr-form" class="addr-form">
+          <input id="addr" list="addr-list" placeholder="Search an address" aria-label="Address">
+          <datalist id="addr-list"><option value="1842 Linden Ave"></option></datalist>
+          <button class="btn primary">Look up</button>
+        </form>
+      </div>
+      <p class="search-note muted small" id="search-note"></p>
+      <div class="realty-grid">
+        <div class="card" id="subject"></div>
+        <div class="card" id="market"></div>
+        <div class="card map-card"><div id="map" class="map"></div></div>
+        <div class="card comps-card">
+          <div class="card-h">
+            <h3>Comparable sales</h3>
+            <div class="filters">
+              <div class="seg" id="status-filter"><button data-f="all">All</button><button data-f="sold">Sold</button><button data-f="active">Active</button></div>
+              <label class="field inline">Radius
+                <select id="radius"><option value="0.5">0.5 mi</option><option value="1">1 mi</option><option value="2">2 mi</option></select>
+              </label>
+              <label class="field inline">Sq ft <input id="sq-min" type="number" placeholder="min" class="short"> – <input id="sq-max" type="number" placeholder="max" class="short"></label>
+            </div>
+          </div>
+          <div class="table-wrap"><table class="comps" id="comps-table"></table></div>
+          <div class="stats" id="comp-stats"></div>
+          <details class="add-comp">
+            <summary class="btn small">Add manual comp</summary>
+            <form id="comp-form" class="row wrap">
+              <label class="field">Address<input name="address" required></label>
+              <label class="field">Status<select name="status"><option value="sold">Sold</option><option value="active">Active</option></select></label>
+              <label class="field">Price<input name="price" type="number" required min="1000"></label>
+              <label class="field">Sq ft<input name="sqft" type="number" required min="200"></label>
+              <label class="field">Beds<input name="beds" type="number" value="3" min="0"></label>
+              <label class="field">Baths<input name="baths" type="number" value="2" step="0.5" min="0"></label>
+              <button class="btn primary">Add comp</button>
+            </form>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= REALTY · STAGING & PREP ================= -->
+    <section class="view" id="v-staging" hidden>
+      <div class="page-head">
+        <div><p class="eyebrow">Habitat Realty</p><h1>Staging and prep</h1><p class="lede">Each room has a before photo and a staging concept built from a real room plan.</p></div>
+        <div class="readiness card" id="readiness"></div>
+      </div>
+      <div class="staging-grid">
+        <div class="card">
+          <div class="card-h">
+            <div class="seg" id="stage-tabs"><button data-room="living">Living</button><button data-room="kitchen">Kitchen</button><button data-room="bed">Primary bed</button></div>
+            <div class="row">
+              <label class="btn small">Upload listing photo<input type="file" id="stage-photo" accept="image/*" hidden></label>
+              <button class="btn small primary" id="open-home">Open in Habitat Home</button>
+            </div>
+          </div>
+          <div class="ba" id="ba">
+            <div class="ba-layer ba-before" id="ba-before"></div>
+            <div class="ba-layer ba-after" id="ba-after"></div>
+            <div class="ba-handle"></div>
+            <span class="ba-tag left" id="ba-before-tag">Before</span>
+            <span class="ba-tag right">Staging concept</span>
+            <input type="range" id="ba-range" min="0" max="100" value="55" aria-label="Before and after slider">
+          </div>
+          <p class="muted small" id="stage-note"></p>
+        </div>
+        <div class="stack">
+          <div class="card" id="renos"></div>
+          <div class="card" id="checklist"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= REALTY · REPORT ================= -->
+    <section class="view" id="v-report" hidden>
+      <div class="page-head no-print">
+        <div><p class="eyebrow">Habitat Realty</p><h1>Seller report</h1><p class="lede">Built from the current comps, prep plan, and staging. Edit the inputs; the report follows.</p></div>
+        <div class="card report-controls">
+          <label class="field">Prepared for<input id="prepared-for"></label>
+          <label class="field">Proposed list price<span class="money-in">$<input id="list-price" type="number" step="1000"></span></label>
+          <div class="row"><button class="btn primary" id="export-pdf">Export PDF</button><button class="btn" id="copy-report-link">Copy share link</button></div>
+        </div>
+      </div>
+      <article class="report" id="report"></article>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="modal" id="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button class="modal-x" id="modal-x" aria-label="Close">×</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
