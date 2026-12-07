@@ -1,5 +1,8 @@
 # Habitat — demo build
 
+**Live demo:** https://anish-mehta76.github.io/habitat-demo/  
+**Source:** https://github.com/anish-mehta76/habitat-demo
+
 A static, no-build demo of Habitat Home (room planning) and Habitat Realty (seller prep), made for a 90-second pitch.
 
 ## Run it
